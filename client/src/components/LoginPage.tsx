@@ -1,0 +1,62 @@
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { ThemeToggle } from "./ThemeToggle";
+
+export default function LoginPage() {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+
+  const handleLogin = () => {
+    console.log("Login attempt:", { email, password });
+  };
+
+  return (
+    <div className="min-h-screen bg-background flex items-center justify-center p-4">
+      <div className="absolute top-4 right-4">
+        <ThemeToggle />
+      </div>
+      <Card className="w-full max-w-md">
+        <CardHeader className="text-center">
+          <h1 className="text-3xl font-bold text-primary mb-2">EventPro</h1>
+          <CardTitle>Вход в систему</CardTitle>
+          <CardDescription>Введите ваши данные для входа</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="space-y-2">
+            <Label htmlFor="email">Email</Label>
+            <Input
+              id="email"
+              type="email"
+              placeholder="ivan@example.com"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              data-testid="input-login-email"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="password">Пароль</Label>
+            <Input
+              id="password"
+              type="password"
+              placeholder="••••••••"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              data-testid="input-login-password"
+            />
+          </div>
+          <Button className="w-full" onClick={handleLogin} data-testid="button-login-submit">
+            Войти
+          </Button>
+          <div className="text-center pt-4">
+            <a href="#" className="text-sm text-primary hover:underline" data-testid="link-forgot-password">
+              Забыли пароль?
+            </a>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
