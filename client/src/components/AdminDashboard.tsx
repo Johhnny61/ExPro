@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useLocation } from "wouter";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -6,10 +7,11 @@ import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Users, Calendar, CheckCircle2, Clock, Search, Plus, Settings } from "lucide-react";
+import { Users, Calendar, CheckCircle2, Clock, Search, Plus, Settings, LogOut } from "lucide-react";
 import { ThemeToggle } from "./ThemeToggle";
 
 export default function AdminDashboard() {
+  const [, setLocation] = useLocation();
   const [searchQuery, setSearchQuery] = useState("");
 
   //todo: remove mock functionality
@@ -42,6 +44,10 @@ export default function AdminDashboard() {
           <h1 className="text-2xl font-bold text-primary">EventPro Admin</h1>
           <div className="flex items-center gap-4">
             <ThemeToggle />
+            <Button variant="ghost" size="sm" onClick={() => setLocation("/")} data-testid="button-logout">
+              <LogOut className="h-4 w-4 mr-2" />
+              Выход
+            </Button>
             <Avatar className="h-9 w-9">
               <AvatarFallback>АД</AvatarFallback>
             </Avatar>

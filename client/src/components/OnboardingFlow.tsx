@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -10,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Upload, ChevronLeft, ChevronRight, CheckCircle2 } from "lucide-react";
 
 export default function OnboardingFlow() {
+  const [, setLocation] = useLocation();
   const [currentStep, setCurrentStep] = useState(1);
   const [entityType, setEntityType] = useState("legal");
   const [participants, setParticipants] = useState([{ fullName: "", email: "", phone: "", position: "" }]);
@@ -25,6 +27,7 @@ export default function OnboardingFlow() {
 
   const handleComplete = () => {
     console.log("Onboarding completed, data submitted for admin approval");
+    setLocation("/dashboard");
   };
 
   return (

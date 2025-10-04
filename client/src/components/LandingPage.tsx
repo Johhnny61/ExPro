@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -8,22 +9,24 @@ import { Calendar, Users, CheckCircle2, QrCode } from "lucide-react";
 import { ThemeToggle } from "./ThemeToggle";
 
 const roles = [
-  { id: "guest", name: "Гость", price: "5,000 ₽", color: "bg-chart-5" },
-  { id: "vip-guest", name: "ВИП Гость", price: "15,000 ₽", color: "bg-chart-2" },
-  { id: "exhibitor", name: "Экспонент", price: "25,000 ₽", color: "bg-chart-3" },
-  { id: "vip-exhibitor", name: "ВИП Экспонент", price: "50,000 ₽", color: "bg-chart-2" },
-  { id: "client", name: "Заказчик", price: "20,000 ₽", color: "bg-chart-3" },
-  { id: "vip-client", name: "ВИП Заказчик", price: "40,000 ₽", color: "bg-chart-2" },
-  { id: "speaker", name: "Спикер", price: "Бесплатно", color: "bg-chart-1" },
-  { id: "volunteer", name: "Волонтёр", price: "Бесплатно", color: "bg-chart-3" },
+  { id: "guest", name: "Гость", color: "bg-chart-5" },
+  { id: "vip-guest", name: "ВИП Гость", color: "bg-chart-2" },
+  { id: "exhibitor", name: "Экспонент", color: "bg-chart-3" },
+  { id: "vip-exhibitor", name: "ВИП Экспонент", color: "bg-chart-2" },
+  { id: "client", name: "Заказчик", color: "bg-chart-3" },
+  { id: "vip-client", name: "ВИП Заказчик", color: "bg-chart-2" },
+  { id: "speaker", name: "Спикер", color: "bg-chart-1" },
+  { id: "volunteer", name: "Волонтёр", color: "bg-chart-3" },
 ];
 
 export default function LandingPage() {
+  const [, setLocation] = useLocation();
   const [selectedRole, setSelectedRole] = useState<string | null>(null);
   const [formData, setFormData] = useState({ fullName: "", email: "", phone: "" });
 
   const handleRegister = () => {
     console.log("Registration submitted:", { ...formData, role: selectedRole });
+    setLocation("/onboarding");
   };
 
   return (
@@ -33,7 +36,7 @@ export default function LandingPage() {
           <h1 className="text-2xl font-bold text-primary">EventPro</h1>
           <div className="flex items-center gap-4">
             <ThemeToggle />
-            <Button variant="outline" data-testid="button-login">Вход</Button>
+            <Button variant="outline" onClick={() => setLocation("/login")} data-testid="button-login">Вход</Button>
           </div>
         </div>
       </header>
@@ -89,9 +92,6 @@ export default function LandingPage() {
                   <CardHeader>
                     <div className={`w-12 h-12 rounded-lg ${role.color} mb-3`}></div>
                     <CardTitle className="text-lg">{role.name}</CardTitle>
-                    <CardDescription className="text-2xl font-bold text-foreground">
-                      {role.price}
-                    </CardDescription>
                   </CardHeader>
                 </Card>
               ))}

@@ -1,13 +1,15 @@
 import { useState } from "react";
+import { useLocation } from "wouter";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Search, Scan, CheckCircle2, XCircle, User } from "lucide-react";
+import { Search, Scan, CheckCircle2, XCircle, User, LogOut } from "lucide-react";
 import { ThemeToggle } from "./ThemeToggle";
 
 export default function VolunteerScanner() {
+  const [, setLocation] = useLocation();
   const [searchQuery, setSearchQuery] = useState("");
   const [scanResult, setScanResult] = useState<"success" | "error" | null>(null);
 
@@ -32,6 +34,10 @@ export default function VolunteerScanner() {
           <h1 className="text-2xl font-bold text-primary">EventPro Волонтёр</h1>
           <div className="flex items-center gap-4">
             <ThemeToggle />
+            <Button variant="ghost" size="sm" onClick={() => setLocation("/")} data-testid="button-logout">
+              <LogOut className="h-4 w-4 mr-2" />
+              Выход
+            </Button>
             <Avatar className="h-9 w-9">
               <AvatarFallback>ВЛ</AvatarFallback>
             </Avatar>

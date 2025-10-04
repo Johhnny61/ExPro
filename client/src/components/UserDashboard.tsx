@@ -1,12 +1,14 @@
+import { useLocation } from "wouter";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Calendar, MapPin, Clock, Download, Edit, QrCode as QrCodeIcon } from "lucide-react";
+import { Calendar, MapPin, Clock, Download, Edit, QrCode as QrCodeIcon, LogOut } from "lucide-react";
 import { ThemeToggle } from "./ThemeToggle";
 
 export default function UserDashboard() {
+  const [, setLocation] = useLocation();
   //todo: remove mock functionality
   const user = {
     fullName: "Иванов Иван Иванович",
@@ -24,6 +26,10 @@ export default function UserDashboard() {
           <h1 className="text-2xl font-bold text-primary">EventPro</h1>
           <div className="flex items-center gap-4">
             <ThemeToggle />
+            <Button variant="ghost" size="sm" onClick={() => setLocation("/")} data-testid="button-logout">
+              <LogOut className="h-4 w-4 mr-2" />
+              Выход
+            </Button>
             <Avatar className="h-9 w-9">
               <AvatarFallback>ИИ</AvatarFallback>
             </Avatar>
