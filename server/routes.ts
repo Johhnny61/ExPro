@@ -265,7 +265,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/admin/users", isAdmin, async (req, res) => {
     try {
       const users = await storage.getAllUsers();
-      res.json({ users });
+      const usersWithOnboarding = await Promise.all(
+        users.map(async (user) => {
+          const onboarding = await storage.getOnboardingByUserId(user.id);
+          return {
+            ...user,
+            onboarding
+          };
+        })
+      );
+      res.json({ users: usersWithOnboarding });
     } catch (error: any) {
       res.status(500).json({ message: error.message });
     }
