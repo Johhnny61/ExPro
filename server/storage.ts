@@ -19,6 +19,7 @@ export interface IStorage {
   getUserByEmail(email: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
   updateUserStatus(id: string, status: string): Promise<void>;
+  updateUserPassword(id: string, password: string): Promise<void>;
   getAllUsers(): Promise<User[]>;
   
   createOnboarding(data: InsertOnboarding): Promise<Onboarding>;
@@ -56,6 +57,10 @@ export class DbStorage implements IStorage {
 
   async updateUserStatus(id: string, status: string): Promise<void> {
     await db.update(users).set({ status }).where(eq(users.id, id));
+  }
+
+  async updateUserPassword(id: string, password: string): Promise<void> {
+    await db.update(users).set({ password }).where(eq(users.id, id));
   }
 
   async getAllUsers(): Promise<User[]> {

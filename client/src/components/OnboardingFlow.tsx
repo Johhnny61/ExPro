@@ -201,7 +201,7 @@ export default function OnboardingFlow() {
                       <Label htmlFor="company">Название компании</Label>
                       <Input 
                         id="company" 
-                        placeholder="ООО 'Название'" 
+                        placeholder="ОсОО 'Название'" 
                         value={companyName}
                         onChange={(e) => setCompanyName(e.target.value)}
                         data-testid="input-company" 
@@ -244,7 +244,7 @@ export default function OnboardingFlow() {
                       <Label htmlFor="passport">Номер паспорта</Label>
                       <Input 
                         id="passport" 
-                        placeholder="1234 567890"
+                        placeholder="ID1234567"
                         value={inn}
                         onChange={(e) => setInn(e.target.value)}
                         data-testid="input-passport" 
@@ -254,7 +254,7 @@ export default function OnboardingFlow() {
                       <Label htmlFor="issued">Кем и когда выдан</Label>
                       <Textarea 
                         id="issued" 
-                        placeholder="Выдан УФМС..."
+                        placeholder="Выдан МКК 210112 от 01.01.2021"
                         value={notes}
                         onChange={(e) => setNotes(e.target.value)}
                         data-testid="input-issued" 

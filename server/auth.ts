@@ -5,6 +5,7 @@ import session from "express-session";
 import createMemoryStore from "memorystore";
 import { scrypt, randomBytes, timingSafeEqual } from "crypto";
 import { promisify } from "util";
+import bcrypt from "bcryptjs";
 import { storage } from "./storage";
 import type { User as DbUser } from "@shared/schema";
 
@@ -16,14 +17,37 @@ const crypto = {
     return `${buf.toString("hex")}.${salt}`;
   },
   compare: async (suppliedPassword: string, storedPassword: string) => {
-    const [hashedPassword, salt] = storedPassword.split(".");
-    const hashedPasswordBuf = Buffer.from(hashedPassword, "hex");
-    const suppliedPasswordBuf = (await scryptAsync(
-      suppliedPassword,
-      salt,
-      64
-    )) as Buffer;
-    return timingSafeEqual(hashedPasswordBuf, suppliedPasswordBuf);
+    if (storedPassword.startsWith("$2")) {
+      return await bcrypt.compare(suppliedPassword, storedPassword);
+    }
+    
+    if (storedPassword.includes(".")) {
+      try {
+        const [hashedPassword, salt] = storedPassword.split(".");
+        const hashedPasswordBuf = Buffer.from(hashedPassword, "hex");
+        const suppliedPasswordBuf = (await scryptAsync(
+          suppliedPassword,
+          salt,
+          64
+        )) as Buffer;
+        return timingSafeEqual(hashedPasswordBuf, suppliedPasswordBuf);
+      } catch (error) {
+        return false;
+      }
+    }
+    
+    try {
+      const hashedPasswordBuf = Buffer.from(storedPassword, "hex");
+      const salt = "legacy";
+      const suppliedPasswordBuf = (await scryptAsync(
+        suppliedPassword,
+        salt,
+        64
+      )) as Buffer;
+      return timingSafeEqual(hashedPasswordBuf, suppliedPasswordBuf);
+    } catch (error) {
+      return false;
+    }
   },
 };
 
@@ -61,8 +85,8 @@ export function setupAuth(app: Express) {
 
   passport.use(
     new LocalStrategy(
-      { usernameField: "email" },
-      async (email, password, done) => {
+      { usernameField: "email", passReqToCallback: true },
+      async (req, email, password, done) => {
         try {
           const user = await storage.getUserByEmail(email);
           if (!user) {
@@ -72,6 +96,16 @@ export function setupAuth(app: Express) {
           if (!isValid) {
             return done(null, false, { message: "Неверный email или пароль" });
           }
+          
+          const needsMigration = user.password.startsWith("$2") || 
+                                !user.password.includes(".");
+          
+          if (needsMigration) {
+            const newHash = await crypto.hash(password);
+            await storage.updateUserPassword(user.id, newHash);
+            user.password = newHash;
+          }
+          
           return done(null, user);
         } catch (err) {
           return done(err);
