@@ -11,12 +11,14 @@ import OnboardingFlow from "@/components/OnboardingFlow";
 import UserDashboard from "@/components/UserDashboard";
 import AdminDashboard from "@/components/AdminDashboard";
 import VolunteerScanner from "@/components/VolunteerScanner";
+import SpecialRegister from "@/components/SpecialRegister";
 
 function Router() {
   return (
     <Switch>
       <Route path="/" component={LandingPage} />
       <Route path="/login" component={LoginPage} />
+      <Route path="/register/:role" component={SpecialRegister} />
       <Route path="/onboarding" component={OnboardingFlow} />
       <Route path="/dashboard" component={UserDashboard} />
       <Route path="/admin" component={AdminDashboard} />

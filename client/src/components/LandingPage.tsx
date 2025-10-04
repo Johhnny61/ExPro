@@ -11,15 +11,9 @@ import { ThemeToggle } from "./ThemeToggle";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 
-const roles = [
+const publicRoles = [
   { id: "guest", name: "Гость", color: "bg-chart-5" },
   { id: "vip-guest", name: "ВИП Гость", color: "bg-chart-2" },
-  { id: "exhibitor", name: "Экспонент", color: "bg-chart-3" },
-  { id: "vip-exhibitor", name: "ВИП Экспонент", color: "bg-chart-2" },
-  { id: "client", name: "Заказчик", color: "bg-chart-3" },
-  { id: "vip-client", name: "ВИП Заказчик", color: "bg-chart-2" },
-  { id: "speaker", name: "Спикер", color: "bg-chart-1" },
-  { id: "volunteer", name: "Волонтёр", color: "bg-chart-3" },
 ];
 
 export default function LandingPage() {
@@ -75,7 +69,7 @@ export default function LandingPage() {
     <div className="min-h-screen bg-background">
       <header className="fixed top-0 w-full z-50 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
         <div className="container mx-auto px-4 h-16 flex items-center justify-between">
-          <h1 className="text-2xl font-bold text-primary">EventPro</h1>
+          <h1 className="text-2xl font-bold text-primary">ExPro</h1>
           <div className="flex items-center gap-4">
             <ThemeToggle />
             <Button variant="outline" onClick={() => setLocation("/login")} data-testid="button-login">Вход</Button>
@@ -86,43 +80,40 @@ export default function LandingPage() {
       <main className="pt-16">
         <section className="relative h-[600px] flex items-center justify-center bg-gradient-to-br from-primary/20 via-background to-chart-2/10">
           <div className="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNjAiIGhlaWdodD0iNjAiIHZpZXdCb3g9IjAgMCA2MCA2MCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48ZyBmaWxsPSJub25lIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiPjxnIGZpbGw9IiMwMDAiIGZpbGwtb3BhY2l0eT0iMC4wNSI+PHBhdGggZD0iTTM2IDE4djI0YzAgMS4xLS45IDItMiAySDZjLTEuMSAwLTItLjktMi0yVjE4YzAtMS4xLjktMiAyLTJoMjhjMS4xIDAgMiAuOSAyIDJ6Ii8+PC9nPjwvZz48L3N2Zz4=')] opacity-10"></div>
-          <div className="relative max-w-4xl mx-auto text-center px-4">
-            <Badge className="mb-4 bg-primary text-primary-foreground" data-testid="badge-event-date">15-17 Марта 2025</Badge>
-            <h2 className="text-5xl font-bold mb-6">Международный Бизнес Форум</h2>
-            <p className="text-xl text-muted-foreground mb-8 max-w-2xl mx-auto">
-              Присоединяйтесь к ведущему мероприятию для профессионалов. Регистрация открыта для всех категорий участников.
-            </p>
-            <div className="flex flex-wrap gap-8 justify-center text-left">
-              <div className="flex items-center gap-3">
-                <Calendar className="h-8 w-8 text-primary" />
-                <div>
-                  <p className="font-semibold">3 дня</p>
-                  <p className="text-sm text-muted-foreground">Мероприятие</p>
-                </div>
+          <div className="relative max-w-5xl mx-auto text-center px-4">
+            <div className="mb-8">
+              <h2 className="text-6xl font-bold mb-3 text-primary">Asia EXPO</h2>
+              <p className="text-xl text-muted-foreground">Ведущий организатор международных выставок</p>
+            </div>
+            
+            <div className="flex flex-wrap gap-6 justify-center mb-8">
+              <div className="bg-card/80 backdrop-blur-sm rounded-lg p-4 min-w-[160px]">
+                <p className="text-3xl font-bold text-primary">5+</p>
+                <p className="text-sm text-muted-foreground">Выставок</p>
               </div>
-              <div className="flex items-center gap-3">
-                <Users className="h-8 w-8 text-chart-2" />
-                <div>
-                  <p className="font-semibold">500+ участников</p>
-                  <p className="text-sm text-muted-foreground">Ожидается</p>
-                </div>
+              <div className="bg-card/80 backdrop-blur-sm rounded-lg p-4 min-w-[160px]">
+                <p className="text-3xl font-bold text-chart-2">10,000+</p>
+                <p className="text-sm text-muted-foreground">Участников</p>
               </div>
-              <div className="flex items-center gap-3">
-                <CheckCircle2 className="h-8 w-8 text-chart-3" />
-                <div>
-                  <p className="font-semibold">Сертификат</p>
-                  <p className="text-sm text-muted-foreground">Для участников</p>
-                </div>
+              <div className="bg-card/80 backdrop-blur-sm rounded-lg p-4 min-w-[160px]">
+                <p className="text-3xl font-bold text-chart-3">$10M+</p>
+                <p className="text-sm text-muted-foreground">Контрактов</p>
               </div>
             </div>
+
+            <Badge className="mb-4 bg-primary text-primary-foreground" data-testid="badge-event-date">15-17 Марта 2025</Badge>
+            <h3 className="text-4xl font-bold mb-4">Международный Бизнес Форум</h3>
+            <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
+              Присоединяйтесь к ведущему мероприятию для профессионалов
+            </p>
           </div>
         </section>
 
         <section className="py-16 bg-card" id="register">
           <div className="container mx-auto px-4 max-w-6xl">
-            <h3 className="text-3xl font-bold text-center mb-12">Выберите тип участия</h3>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-12">
-              {roles.map((role) => (
+            <h3 className="text-3xl font-bold text-center mb-12">Регистрация участников</h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-12 max-w-2xl mx-auto">
+              {publicRoles.map((role) => (
                 <Card
                   key={role.id}
                   className={`cursor-pointer transition-all hover-elevate ${
@@ -145,7 +136,7 @@ export default function LandingPage() {
                   <CardTitle>Регистрация</CardTitle>
                   <CardDescription>
                     Заполните данные для регистрации в качестве{" "}
-                    {roles.find((r) => r.id === selectedRole)?.name}
+                    {publicRoles.find((r) => r.id === selectedRole)?.name}
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
@@ -220,7 +211,7 @@ export default function LandingPage() {
 
       <footer className="border-t py-8 bg-card">
         <div className="container mx-auto px-4 text-center text-muted-foreground">
-          <p>© 2025 EventPro. Все права защищены.</p>
+          <p>© 2025 Asia EXPO. Все права защищены.</p>
         </div>
       </footer>
     </div>
