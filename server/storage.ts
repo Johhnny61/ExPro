@@ -8,11 +8,13 @@ import {
   type Ticket,
   type InsertTicket,
   type Event,
-  type InsertEvent
+  type InsertEvent,
+  type AdminEvent,
+  type InsertAdminEvent
 } from "@shared/schema";
 import { db } from "./db";
-import { users, onboardingData, participants, tickets, events } from "@shared/schema";
-import { eq, desc, and } from "drizzle-orm";
+import { users, onboardingData, participants, tickets, events, adminEvents } from "@shared/schema";
+import { eq, desc, and, inArray } from "drizzle-orm";
 
 export interface IStorage {
   getUser(id: string): Promise<User | undefined>;
@@ -37,6 +39,15 @@ export interface IStorage {
   createEvent(data: InsertEvent): Promise<Event>;
   getActiveEvent(): Promise<Event | undefined>;
   getAllEvents(): Promise<Event[]>;
+  getEvent(id: string): Promise<Event | undefined>;
+  updateEvent(id: string, data: Partial<InsertEvent>): Promise<void>;
+  deleteEvent(id: string): Promise<void>;
+  
+  createAdminEvent(data: InsertAdminEvent): Promise<AdminEvent>;
+  getAdminEvents(adminId: string): Promise<Event[]>;
+  deleteAdminEvent(adminId: string, eventId: string): Promise<void>;
+  getUsersByEventId(eventId: string): Promise<User[]>;
+  updateUserEvent(userId: string, eventId: string | null): Promise<void>;
 }
 
 export class DbStorage implements IStorage {
@@ -128,6 +139,46 @@ export class DbStorage implements IStorage {
 
   async getAllEvents(): Promise<Event[]> {
     return await db.select().from(events).orderBy(desc(events.startDate));
+  }
+
+  async getEvent(id: string): Promise<Event | undefined> {
+    const result = await db.select().from(events).where(eq(events.id, id)).limit(1);
+    return result[0];
+  }
+
+  async updateEvent(id: string, data: Partial<InsertEvent>): Promise<void> {
+    await db.update(events).set(data).where(eq(events.id, id));
+  }
+
+  async deleteEvent(id: string): Promise<void> {
+    await db.delete(events).where(eq(events.id, id));
+  }
+
+  async createAdminEvent(data: InsertAdminEvent): Promise<AdminEvent> {
+    const result = await db.insert(adminEvents).values(data).returning();
+    return result[0];
+  }
+
+  async getAdminEvents(adminId: string): Promise<Event[]> {
+    const result = await db
+      .select({ event: events })
+      .from(adminEvents)
+      .innerJoin(events, eq(adminEvents.eventId, events.id))
+      .where(eq(adminEvents.adminId, adminId));
+    return result.map(r => r.event);
+  }
+
+  async deleteAdminEvent(adminId: string, eventId: string): Promise<void> {
+    await db.delete(adminEvents)
+      .where(and(eq(adminEvents.adminId, adminId), eq(adminEvents.eventId, eventId)));
+  }
+
+  async getUsersByEventId(eventId: string): Promise<User[]> {
+    return await db.select().from(users).where(eq(users.eventId, eventId));
+  }
+
+  async updateUserEvent(userId: string, eventId: string | null): Promise<void> {
+    await db.update(users).set({ eventId }).where(eq(users.id, userId));
   }
 }
 
