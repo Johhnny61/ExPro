@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useLocation } from "wouter";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,32 +10,109 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Users, Calendar, CheckCircle2, Clock, Search, Plus, Settings, LogOut } from "lucide-react";
 import { ThemeToggle } from "./ThemeToggle";
+import { useToast } from "@/hooks/use-toast";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 
 export default function AdminDashboard() {
   const [, setLocation] = useLocation();
+  const { toast } = useToast();
   const [searchQuery, setSearchQuery] = useState("");
 
-  //todo: remove mock functionality
-  const stats = [
-    { label: "Всего участников", value: "234", icon: Users, color: "text-chart-1" },
-    { label: "Ожидают проверки", value: "12", icon: Clock, color: "text-chart-4" },
-    { label: "Подтверждено", value: "198", icon: CheckCircle2, color: "text-chart-3" },
-    { label: "Дней до события", value: "45", icon: Calendar, color: "text-chart-2" },
-  ];
+  const { data: userData } = useQuery<any>({
+    queryKey: ["/api/user"],
+    retry: false
+  });
 
-  const participants = [
-    { id: "1", name: "Иванов Иван Иванович", email: "ivan@example.com", role: "ВИП Гость", status: "Подтверждён", stage: "3/3" },
-    { id: "2", name: "Петров Петр Петрович", email: "petr@example.com", role: "Экспонент", status: "Ожидает", stage: "2/3" },
-    { id: "3", name: "Сидоров Сидор Сидорович", email: "sidor@example.com", role: "Спикер", status: "Подтверждён", stage: "3/3" },
-    { id: "4", name: "Алексеев Алексей Алексеевич", email: "alex@example.com", role: "Гость", status: "Ожидает", stage: "1/3" },
+  const { data: usersData, isLoading } = useQuery<any>({
+    queryKey: ["/api/admin/users"],
+    retry: false
+  });
+
+  const { data: eventData } = useQuery<any>({
+    queryKey: ["/api/events/active"],
+    retry: false
+  });
+
+  const logoutMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("POST", "/api/logout", {});
+      return res.json();
+    },
+    onSuccess: () => {
+      setLocation("/");
+    }
+  });
+
+  const updateStatusMutation = useMutation({
+    mutationFn: async ({ id, status }: { id: string; status: string }) => {
+      const res = await apiRequest("PUT", `/api/admin/users/${id}/status`, { status });
+      return res.json();
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["/api/admin/users"] });
+      toast({
+        title: "Статус обновлён",
+        description: "Данные успешно обновлены"
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Ошибка обновления статуса",
+        description: error.message,
+        variant: "destructive"
+      });
+    }
+  });
+
+  if (!userData?.user || (userData.user.role !== "admin" && userData.user.role !== "super_admin")) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <Card className="max-w-md">
+          <CardHeader>
+            <CardTitle>Доступ запрещён</CardTitle>
+            <CardDescription>У вас нет прав для доступа к этой странице</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button onClick={() => setLocation("/")} className="w-full">На главную</Button>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  const users = usersData?.users || [];
+  const pendingUsers = users.filter((u: any) => u.status === "pending_approval");
+  const approvedUsers = users.filter((u: any) => u.status === "approved");
+
+  const filteredUsers = users.filter((u: any) => 
+    searchQuery === "" || 
+    u.fullName.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    u.email.toLowerCase().includes(searchQuery.toLowerCase())
+  );
+
+  const stats = [
+    { label: "Всего участников", value: users.length.toString(), icon: Users, color: "text-chart-1" },
+    { label: "Ожидают проверки", value: pendingUsers.length.toString(), icon: Clock, color: "text-chart-4" },
+    { label: "Подтверждено", value: approvedUsers.length.toString(), icon: CheckCircle2, color: "text-chart-3" },
+    { label: "Активное мероприятие", value: eventData?.event ? "1" : "0", icon: Calendar, color: "text-chart-2" },
   ];
 
   const handleApprove = (id: string) => {
-    console.log("Approve participant:", id);
+    updateStatusMutation.mutate({ id, status: "approved" });
   };
 
   const handleReject = (id: string) => {
-    console.log("Reject participant:", id);
+    updateStatusMutation.mutate({ id, status: "rejected" });
+  };
+
+  const getStatusBadge = (status: string) => {
+    const variants: Record<string, { text: string; className: string }> = {
+      pending: { text: "Ожидает", className: "bg-muted text-muted-foreground" },
+      pending_approval: { text: "На проверке", className: "bg-chart-4 text-white" },
+      approved: { text: "Подтверждён", className: "bg-chart-3 text-white" },
+      rejected: { text: "Отклонён", className: "bg-destructive text-white" }
+    };
+    return variants[status] || variants.pending;
   };
 
   return (
@@ -44,12 +122,12 @@ export default function AdminDashboard() {
           <h1 className="text-2xl font-bold text-primary">EventPro Admin</h1>
           <div className="flex items-center gap-4">
             <ThemeToggle />
-            <Button variant="ghost" size="sm" onClick={() => setLocation("/")} data-testid="button-logout">
+            <Button variant="ghost" size="sm" onClick={() => logoutMutation.mutate()} data-testid="button-logout">
               <LogOut className="h-4 w-4 mr-2" />
               Выход
             </Button>
             <Avatar className="h-9 w-9">
-              <AvatarFallback>АД</AvatarFallback>
+              <AvatarFallback>{userData.user.fullName.split(' ').map((n: string) => n[0]).join('').slice(0, 2)}</AvatarFallback>
             </Avatar>
           </div>
         </div>
@@ -64,7 +142,7 @@ export default function AdminDashboard() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
           {stats.map((stat, i) => (
             <Card key={i}>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 gap-2 pb-2">
                 <CardTitle className="text-sm font-medium">{stat.label}</CardTitle>
                 <stat.icon className={`h-4 w-4 ${stat.color}`} />
               </CardHeader>
@@ -78,9 +156,7 @@ export default function AdminDashboard() {
         <Tabs defaultValue="participants" className="space-y-6">
           <TabsList>
             <TabsTrigger value="participants" data-testid="tab-participants">Участники</TabsTrigger>
-            <TabsTrigger value="events" data-testid="tab-events">Мероприятия</TabsTrigger>
-            <TabsTrigger value="roles" data-testid="tab-roles">Роли</TabsTrigger>
-            <TabsTrigger value="settings" data-testid="tab-settings">Настройки</TabsTrigger>
+            <TabsTrigger value="events" data-testid="tab-events">Мероприятие</TabsTrigger>
           </TabsList>
 
           <TabsContent value="participants" className="space-y-4">
@@ -91,10 +167,6 @@ export default function AdminDashboard() {
                     <CardTitle>Список участников</CardTitle>
                     <CardDescription>Управление заявками и статусами участников</CardDescription>
                   </div>
-                  <Button data-testid="button-add-participant">
-                    <Plus className="h-4 w-4 mr-2" />
-                    Добавить участника
-                  </Button>
                 </div>
               </CardHeader>
               <CardContent>
@@ -111,62 +183,75 @@ export default function AdminDashboard() {
                   </div>
                 </div>
 
-                <div className="border rounded-lg">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Участник</TableHead>
-                        <TableHead>Email</TableHead>
-                        <TableHead>Роль</TableHead>
-                        <TableHead>Этап</TableHead>
-                        <TableHead>Статус</TableHead>
-                        <TableHead className="text-right">Действия</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {participants.map((participant) => (
-                        <TableRow key={participant.id}>
-                          <TableCell className="font-medium" data-testid={`text-participant-name-${participant.id}`}>
-                            {participant.name}
-                          </TableCell>
-                          <TableCell data-testid={`text-participant-email-${participant.id}`}>{participant.email}</TableCell>
-                          <TableCell>
-                            <Badge variant="outline" data-testid={`badge-participant-role-${participant.id}`}>{participant.role}</Badge>
-                          </TableCell>
-                          <TableCell data-testid={`text-participant-stage-${participant.id}`}>{participant.stage}</TableCell>
-                          <TableCell>
-                            <Badge
-                              className={participant.status === "Подтверждён" ? "bg-chart-3 text-white" : "bg-chart-4 text-white"}
-                              data-testid={`badge-participant-status-${participant.id}`}
-                            >
-                              {participant.status}
-                            </Badge>
-                          </TableCell>
-                          <TableCell className="text-right">
-                            <div className="flex justify-end gap-2">
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() => handleApprove(participant.id)}
-                                data-testid={`button-approve-${participant.id}`}
-                              >
-                                Одобрить
-                              </Button>
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() => handleReject(participant.id)}
-                                data-testid={`button-reject-${participant.id}`}
-                              >
-                                Отклонить
-                              </Button>
-                            </div>
-                          </TableCell>
+                {isLoading ? (
+                  <div className="text-center py-8 text-muted-foreground">Загрузка...</div>
+                ) : filteredUsers.length === 0 ? (
+                  <div className="text-center py-8 text-muted-foreground">Участников не найдено</div>
+                ) : (
+                  <div className="border rounded-lg">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Участник</TableHead>
+                          <TableHead>Email</TableHead>
+                          <TableHead>Роль</TableHead>
+                          <TableHead>Статус</TableHead>
+                          <TableHead className="text-right">Действия</TableHead>
                         </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
+                      </TableHeader>
+                      <TableBody>
+                        {filteredUsers.map((user: any) => {
+                          const statusBadge = getStatusBadge(user.status);
+                          return (
+                            <TableRow key={user.id}>
+                              <TableCell className="font-medium" data-testid={`text-participant-name-${user.id}`}>
+                                {user.fullName}
+                              </TableCell>
+                              <TableCell data-testid={`text-participant-email-${user.id}`}>{user.email}</TableCell>
+                              <TableCell>
+                                <Badge variant="outline" data-testid={`badge-participant-role-${user.id}`}>{user.role}</Badge>
+                              </TableCell>
+                              <TableCell>
+                                <Badge
+                                  className={statusBadge.className}
+                                  data-testid={`badge-participant-status-${user.id}`}
+                                >
+                                  {statusBadge.text}
+                                </Badge>
+                              </TableCell>
+                              <TableCell className="text-right">
+                                <div className="flex justify-end gap-2">
+                                  {user.status !== "approved" && (
+                                    <Button
+                                      variant="outline"
+                                      size="sm"
+                                      onClick={() => handleApprove(user.id)}
+                                      disabled={updateStatusMutation.isPending}
+                                      data-testid={`button-approve-${user.id}`}
+                                    >
+                                      Одобрить
+                                    </Button>
+                                  )}
+                                  {user.status !== "rejected" && (
+                                    <Button
+                                      variant="outline"
+                                      size="sm"
+                                      onClick={() => handleReject(user.id)}
+                                      disabled={updateStatusMutation.isPending}
+                                      data-testid={`button-reject-${user.id}`}
+                                    >
+                                      Отклонить
+                                    </Button>
+                                  )}
+                                </div>
+                              </TableCell>
+                            </TableRow>
+                          );
+                        })}
+                      </TableBody>
+                    </Table>
+                  </div>
+                )}
               </CardContent>
             </Card>
           </TabsContent>
@@ -176,80 +261,34 @@ export default function AdminDashboard() {
               <CardHeader>
                 <div className="flex items-center justify-between">
                   <div>
-                    <CardTitle>Мероприятия</CardTitle>
-                    <CardDescription>Создание и управление мероприятиями</CardDescription>
+                    <CardTitle>Активное мероприятие</CardTitle>
+                    <CardDescription>Информация о текущем мероприятии</CardDescription>
                   </div>
-                  <Button data-testid="button-create-event">
-                    <Plus className="h-4 w-4 mr-2" />
-                    Создать мероприятие
-                  </Button>
                 </div>
               </CardHeader>
               <CardContent>
-                <Card className="p-4">
-                  <div className="flex items-start justify-between">
+                {eventData?.event ? (
+                  <Card className="p-4">
                     <div className="space-y-2">
-                      <h4 className="font-semibold text-lg">Международный Бизнес Форум 2025</h4>
-                      <p className="text-sm text-muted-foreground">15-17 Марта 2025</p>
-                      <div className="flex gap-2">
+                      <h4 className="font-semibold text-lg">{eventData.event.name}</h4>
+                      <p className="text-sm text-muted-foreground">
+                        {new Date(eventData.event.startDate).toLocaleDateString('ru-RU')} - {new Date(eventData.event.endDate).toLocaleDateString('ru-RU')}
+                      </p>
+                      <p className="text-sm text-muted-foreground">{eventData.event.location}</p>
+                      {eventData.event.description && (
+                        <p className="text-sm">{eventData.event.description}</p>
+                      )}
+                      <div className="flex gap-2 pt-2">
                         <Badge data-testid="badge-event-status">Активно</Badge>
-                        <Badge variant="outline" data-testid="badge-event-participants">234 участника</Badge>
+                        <Badge variant="outline" data-testid="badge-event-participants">{users.length} участников</Badge>
                       </div>
                     </div>
-                    <Button variant="outline" size="sm" data-testid="button-edit-event">
-                      <Settings className="h-4 w-4 mr-2" />
-                      Настройки
-                    </Button>
+                  </Card>
+                ) : (
+                  <div className="text-center py-8 text-muted-foreground">
+                    Активное мероприятие не найдено
                   </div>
-                </Card>
-              </CardContent>
-            </Card>
-          </TabsContent>
-
-          <TabsContent value="roles" className="space-y-4">
-            <Card>
-              <CardHeader>
-                <div className="flex items-center justify-between">
-                  <div>
-                    <CardTitle>Управление ролями</CardTitle>
-                    <CardDescription>Настройка ролей, цен и прав доступа</CardDescription>
-                  </div>
-                  <Button data-testid="button-create-role">
-                    <Plus className="h-4 w-4 mr-2" />
-                    Создать роль
-                  </Button>
-                </div>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-3">
-                  {["Гость", "ВИП Гость", "Экспонент", "Спикер"].map((role, i) => (
-                    <Card key={i} className="p-4">
-                      <div className="flex items-center justify-between">
-                        <div>
-                          <h4 className="font-semibold">{role}</h4>
-                          <p className="text-sm text-muted-foreground">
-                            {i % 2 === 0 ? "5,000 ₽" : "15,000 ₽"} • Доступ: все дни
-                          </p>
-                        </div>
-                        <Button variant="outline" size="sm" data-testid={`button-edit-role-${i}`}>
-                          Настроить
-                        </Button>
-                      </div>
-                    </Card>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
-          </TabsContent>
-
-          <TabsContent value="settings" className="space-y-4">
-            <Card>
-              <CardHeader>
-                <CardTitle>Настройки этапов онбординга</CardTitle>
-                <CardDescription>Управление формами регистрации для каждой роли</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <p className="text-muted-foreground">Здесь администратор может настраивать этапы онбординга, добавлять и удалять поля форм.</p>
+                )}
               </CardContent>
             </Card>
           </TabsContent>

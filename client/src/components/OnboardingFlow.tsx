@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useLocation } from "wouter";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -9,12 +10,76 @@ import { Textarea } from "@/components/ui/textarea";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import { Upload, ChevronLeft, ChevronRight, CheckCircle2 } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 
 export default function OnboardingFlow() {
   const [, setLocation] = useLocation();
+  const { toast } = useToast();
   const [currentStep, setCurrentStep] = useState(1);
   const [entityType, setEntityType] = useState("legal");
+  const [companyName, setCompanyName] = useState("");
+  const [inn, setInn] = useState("");
+  const [address, setAddress] = useState("");
+  const [notes, setNotes] = useState("");
   const [participants, setParticipants] = useState([{ fullName: "", email: "", phone: "", position: "" }]);
+
+  const { data: onboardingData } = useQuery<any>({
+    queryKey: ["/api/onboarding"],
+    retry: false
+  });
+
+  useEffect(() => {
+    if (onboardingData?.onboarding) {
+      const ob = onboardingData.onboarding;
+      setCurrentStep(ob.currentStep || 1);
+      setEntityType(ob.entityType || "legal");
+      setCompanyName(ob.companyName || "");
+      setInn(ob.inn || "");
+      setAddress(ob.address || "");
+      setNotes(ob.notes || "");
+    }
+    if (onboardingData?.participants && onboardingData.participants.length > 0) {
+      setParticipants(onboardingData.participants);
+    }
+  }, [onboardingData]);
+
+  const updateOnboardingMutation = useMutation({
+    mutationFn: async (data: any) => {
+      const res = await apiRequest("PUT", "/api/onboarding", data);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/onboarding"] });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Ошибка сохранения",
+        description: error.message,
+        variant: "destructive"
+      });
+    }
+  });
+
+  const addParticipantMutation = useMutation({
+    mutationFn: async (participant: any) => {
+      const res = await apiRequest("POST", "/api/participants", participant);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/onboarding"] });
+      toast({
+        title: "Участник добавлен"
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Ошибка добавления участника",
+        description: error.message,
+        variant: "destructive"
+      });
+    }
+  });
 
   const totalSteps = 3;
   const progress = (currentStep / totalSteps) * 100;
@@ -25,9 +90,66 @@ export default function OnboardingFlow() {
     }
   };
 
-  const handleComplete = () => {
-    console.log("Onboarding completed, data submitted for admin approval");
-    setLocation("/dashboard");
+  const handleNext = async () => {
+    const data: any = { currentStep: currentStep + 1 };
+    
+    if (currentStep === 1) {
+      if (!companyName || !inn) {
+        toast({
+          title: "Заполните все поля",
+          description: "Пожалуйста, укажите название и ИНН",
+          variant: "destructive"
+        });
+        return;
+      }
+      data.entityType = entityType;
+      data.companyName = companyName;
+      data.inn = inn;
+      data.notes = notes;
+    } else if (currentStep === 2) {
+      data.address = address;
+    }
+
+    try {
+      await updateOnboardingMutation.mutateAsync(data);
+      setCurrentStep(currentStep + 1);
+    } catch (error) {
+      console.error("Error updating onboarding:", error);
+    }
+  };
+
+  const handleComplete = async () => {
+    if (participants.length === 0 || !participants[0].fullName || !participants[0].email) {
+      toast({
+        title: "Добавьте хотя бы одного участника",
+        description: "Необходимо заполнить данные участника",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    try {
+      for (const participant of participants) {
+        if (participant.fullName && participant.email) {
+          await addParticipantMutation.mutateAsync(participant);
+        }
+      }
+
+      await updateOnboardingMutation.mutateAsync({ 
+        currentStep: 3,
+        address,
+        completed: true
+      });
+
+      toast({
+        title: "Заявка отправлена",
+        description: "Ожидайте подтверждения администратора"
+      });
+
+      setLocation("/dashboard");
+    } catch (error) {
+      console.error("Error completing onboarding:", error);
+    }
   };
 
   return (
@@ -77,30 +199,66 @@ export default function OnboardingFlow() {
                   <>
                     <div className="space-y-2">
                       <Label htmlFor="company">Название компании</Label>
-                      <Input id="company" placeholder="ООО 'Название'" data-testid="input-company" />
+                      <Input 
+                        id="company" 
+                        placeholder="ООО 'Название'" 
+                        value={companyName}
+                        onChange={(e) => setCompanyName(e.target.value)}
+                        data-testid="input-company" 
+                      />
                     </div>
                     <div className="space-y-2">
                       <Label htmlFor="inn">ИНН</Label>
-                      <Input id="inn" placeholder="1234567890" data-testid="input-inn" />
+                      <Input 
+                        id="inn" 
+                        placeholder="1234567890"
+                        value={inn}
+                        onChange={(e) => setInn(e.target.value)}
+                        data-testid="input-inn" 
+                      />
                     </div>
                     <div className="space-y-2">
                       <Label htmlFor="details">Реквизиты</Label>
-                      <Textarea id="details" placeholder="Банковские реквизиты компании" data-testid="input-details" />
+                      <Textarea 
+                        id="details" 
+                        placeholder="Банковские реквизиты компании"
+                        value={notes}
+                        onChange={(e) => setNotes(e.target.value)}
+                        data-testid="input-details" 
+                      />
                     </div>
                   </>
                 ) : (
                   <>
                     <div className="space-y-2">
                       <Label htmlFor="individualName">ФИО</Label>
-                      <Input id="individualName" placeholder="Иванов Иван Иванович" data-testid="input-individual-name" />
+                      <Input 
+                        id="individualName" 
+                        placeholder="Иванов Иван Иванович"
+                        value={companyName}
+                        onChange={(e) => setCompanyName(e.target.value)}
+                        data-testid="input-individual-name" 
+                      />
                     </div>
                     <div className="space-y-2">
                       <Label htmlFor="passport">Номер паспорта</Label>
-                      <Input id="passport" placeholder="1234 567890" data-testid="input-passport" />
+                      <Input 
+                        id="passport" 
+                        placeholder="1234 567890"
+                        value={inn}
+                        onChange={(e) => setInn(e.target.value)}
+                        data-testid="input-passport" 
+                      />
                     </div>
                     <div className="space-y-2">
                       <Label htmlFor="issued">Кем и когда выдан</Label>
-                      <Textarea id="issued" placeholder="Выдан УФМС..." data-testid="input-issued" />
+                      <Textarea 
+                        id="issued" 
+                        placeholder="Выдан УФМС..."
+                        value={notes}
+                        onChange={(e) => setNotes(e.target.value)}
+                        data-testid="input-issued" 
+                      />
                     </div>
                   </>
                 )}
@@ -109,10 +267,6 @@ export default function OnboardingFlow() {
 
             {currentStep === 2 && (
               <>
-                <div className="space-y-2">
-                  <Label htmlFor="amount">Сумма оплаты</Label>
-                  <Input id="amount" type="number" placeholder="15000" data-testid="input-amount" />
-                </div>
                 <div className="space-y-2">
                   <Label>QR-код для оплаты</Label>
                   <div className="flex items-center justify-center p-8 border-2 border-dashed rounded-lg bg-muted/30">
@@ -132,7 +286,7 @@ export default function OnboardingFlow() {
                       <Upload className="h-4 w-4" />
                     </Button>
                   </div>
-                  <p className="text-sm text-muted-foreground">Поддерживаются: JPG, PNG, PDF</p>
+                  <p className="text-sm text-muted-foreground">Поддерживаются: JPG, PNG, PDF (функционал загрузки будет добавлен)</p>
                 </div>
               </>
             )}
@@ -212,12 +366,14 @@ export default function OnboardingFlow() {
                   </Button>
                 )}
                 <div className="space-y-2">
-                  <Label htmlFor="logo">Логотип компании (необязательно)</Label>
-                  <Input id="logo" type="file" accept="image/*" data-testid="input-logo" />
-                </div>
-                <div className="space-y-2">
                   <Label htmlFor="address">Адрес производства/офиса</Label>
-                  <Input id="address" placeholder="Москва, ул. Примерная, д. 1" data-testid="input-address" />
+                  <Input 
+                    id="address" 
+                    placeholder="Москва, ул. Примерная, д. 1"
+                    value={address}
+                    onChange={(e) => setAddress(e.target.value)}
+                    data-testid="input-address" 
+                  />
                 </div>
               </>
             )}
@@ -226,21 +382,29 @@ export default function OnboardingFlow() {
               <Button
                 variant="outline"
                 onClick={() => setCurrentStep(Math.max(1, currentStep - 1))}
-                disabled={currentStep === 1}
+                disabled={currentStep === 1 || updateOnboardingMutation.isPending}
                 data-testid="button-back"
               >
                 <ChevronLeft className="h-4 w-4 mr-2" />
                 Назад
               </Button>
               {currentStep < totalSteps ? (
-                <Button onClick={() => setCurrentStep(Math.min(totalSteps, currentStep + 1))} data-testid="button-next">
-                  Далее
+                <Button 
+                  onClick={handleNext}
+                  disabled={updateOnboardingMutation.isPending}
+                  data-testid="button-next"
+                >
+                  {updateOnboardingMutation.isPending ? "Сохранение..." : "Далее"}
                   <ChevronRight className="h-4 w-4 ml-2" />
                 </Button>
               ) : (
-                <Button onClick={handleComplete} data-testid="button-complete">
+                <Button 
+                  onClick={handleComplete}
+                  disabled={updateOnboardingMutation.isPending || addParticipantMutation.isPending}
+                  data-testid="button-complete"
+                >
                   <CheckCircle2 className="h-4 w-4 mr-2" />
-                  Отправить на проверку
+                  {updateOnboardingMutation.isPending || addParticipantMutation.isPending ? "Отправка..." : "Отправить на проверку"}
                 </Button>
               )}
             </div>

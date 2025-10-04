@@ -1,4 +1,6 @@
+import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -6,18 +8,85 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Calendar, MapPin, Clock, Download, Edit, QrCode as QrCodeIcon, LogOut } from "lucide-react";
 import { ThemeToggle } from "./ThemeToggle";
+import { useToast } from "@/hooks/use-toast";
+import { apiRequest } from "@/lib/queryClient";
+import QRCode from "qrcode";
 
 export default function UserDashboard() {
   const [, setLocation] = useLocation();
-  //todo: remove mock functionality
-  const user = {
-    fullName: "Иванов Иван Иванович",
-    email: "ivan@example.com",
-    phone: "+7 (999) 123-45-67",
-    role: "ВИП Гость",
-    status: "Подтверждён",
-    company: "ООО 'Технологии'",
+  const { toast } = useToast();
+  const [qrCodeUrl, setQrCodeUrl] = useState("");
+
+  const { data: userData } = useQuery<any>({
+    queryKey: ["/api/user"],
+    retry: false
+  });
+
+  const { data: ticketData } = useQuery<any>({
+    queryKey: ["/api/ticket"],
+    retry: false,
+    enabled: !!userData
+  });
+
+  const { data: eventData } = useQuery<any>({
+    queryKey: ["/api/events/active"],
+    retry: false
+  });
+
+  const logoutMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("POST", "/api/logout", {});
+      return res.json();
+    },
+    onSuccess: () => {
+      setLocation("/");
+    }
+  });
+
+  useEffect(() => {
+    if (ticketData?.ticket?.qrCode) {
+      QRCode.toDataURL(ticketData.ticket.qrCode, {
+        width: 256,
+        margin: 2,
+        color: {
+          dark: "#000000",
+          light: "#FFFFFF"
+        }
+      }).then(setQrCodeUrl).catch(console.error);
+    }
+  }, [ticketData]);
+
+  if (!userData?.user) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <Card className="max-w-md">
+          <CardHeader>
+            <CardTitle>Требуется авторизация</CardTitle>
+            <CardDescription>Пожалуйста, войдите в систему</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button onClick={() => setLocation("/login")} className="w-full">Войти</Button>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  const user = userData.user;
+  const ticket = ticketData?.ticket;
+  const event = eventData?.event;
+
+  const getStatusBadge = (status: string) => {
+    const variants: Record<string, { text: string; variant: "default" | "secondary" | "destructive" }> = {
+      pending: { text: "Ожидает", variant: "secondary" },
+      pending_approval: { text: "На проверке", variant: "default" },
+      approved: { text: "Подтверждён", variant: "default" },
+      rejected: { text: "Отклонён", variant: "destructive" }
+    };
+    return variants[status] || variants.pending;
   };
+
+  const statusBadge = getStatusBadge(user.status);
 
   return (
     <div className="min-h-screen bg-background">
@@ -26,12 +95,12 @@ export default function UserDashboard() {
           <h1 className="text-2xl font-bold text-primary">EventPro</h1>
           <div className="flex items-center gap-4">
             <ThemeToggle />
-            <Button variant="ghost" size="sm" onClick={() => setLocation("/")} data-testid="button-logout">
+            <Button variant="ghost" size="sm" onClick={() => logoutMutation.mutate()} data-testid="button-logout">
               <LogOut className="h-4 w-4 mr-2" />
               Выход
             </Button>
             <Avatar className="h-9 w-9">
-              <AvatarFallback>ИИ</AvatarFallback>
+              <AvatarFallback>{user.fullName.split(' ').map((n: string) => n[0]).join('').slice(0, 2)}</AvatarFallback>
             </Avatar>
           </div>
         </div>
@@ -41,7 +110,28 @@ export default function UserDashboard() {
         <div className="mb-6">
           <h2 className="text-3xl font-bold mb-2">Личный кабинет</h2>
           <p className="text-muted-foreground">Добро пожаловать, {user.fullName}</p>
+          <Badge className="mt-2" variant={statusBadge.variant}>{statusBadge.text}</Badge>
         </div>
+
+        {user.status === "pending_approval" && (
+          <Card className="mb-6 border-primary/50 bg-primary/5">
+            <CardContent className="pt-6">
+              <p className="text-sm">
+                Ваша заявка на рассмотрении у администратора. Вы получите уведомление после проверки.
+              </p>
+            </CardContent>
+          </Card>
+        )}
+
+        {user.status === "rejected" && (
+          <Card className="mb-6 border-destructive/50 bg-destructive/5">
+            <CardContent className="pt-6">
+              <p className="text-sm text-destructive">
+                Ваша заявка была отклонена. Пожалуйста, свяжитесь с администратором для уточнения деталей.
+              </p>
+            </CardContent>
+          </Card>
+        )}
 
         <Tabs defaultValue="ticket" className="space-y-6">
           <TabsList>
@@ -51,89 +141,99 @@ export default function UserDashboard() {
           </TabsList>
 
           <TabsContent value="ticket" className="space-y-6">
-            <Card className="max-w-md mx-auto">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <QrCodeIcon className="h-5 w-5" />
-                  Ваш билет
-                </CardTitle>
-                <CardDescription>Покажите этот QR-код на входе</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="flex justify-center p-8 bg-white rounded-lg">
-                  <div className="w-64 h-64 bg-muted border-2 border-dashed rounded-lg flex items-center justify-center">
-                    <span className="text-muted-foreground font-mono text-sm">QR CODE</span>
+            {ticket ? (
+              <Card className="max-w-md mx-auto">
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <QrCodeIcon className="h-5 w-5" />
+                    Ваш билет
+                  </CardTitle>
+                  <CardDescription>Покажите этот QR-код на входе</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="flex justify-center p-8 bg-white rounded-lg">
+                    {qrCodeUrl ? (
+                      <img src={qrCodeUrl} alt="QR Code" className="w-64 h-64" />
+                    ) : (
+                      <div className="w-64 h-64 bg-muted border-2 border-dashed rounded-lg flex items-center justify-center">
+                        <span className="text-muted-foreground">Загрузка...</span>
+                      </div>
+                    )}
                   </div>
-                </div>
-                <div className="space-y-2 text-center">
-                  <p className="font-semibold text-lg">{user.fullName}</p>
-                  <Badge variant="outline" className="bg-chart-2 text-white border-chart-2" data-testid="badge-role">
-                    {user.role}
-                  </Badge>
-                  <p className="text-sm text-muted-foreground">ID: #EVT2025-12345</p>
-                </div>
-                <Button className="w-full" variant="outline" data-testid="button-download-ticket">
-                  <Download className="h-4 w-4 mr-2" />
-                  Скачать билет
-                </Button>
-              </CardContent>
-            </Card>
+                  <div className="space-y-2 text-center">
+                    <p className="font-semibold text-lg">{user.fullName}</p>
+                    <Badge variant="outline" className="bg-chart-2 text-white border-chart-2" data-testid="badge-role">
+                      {user.role}
+                    </Badge>
+                    <p className="text-sm text-muted-foreground font-mono">ID: {ticket.id}</p>
+                  </div>
+                  <Button 
+                    className="w-full" 
+                    variant="outline" 
+                    onClick={() => {
+                      if (qrCodeUrl) {
+                        const link = document.createElement('a');
+                        link.href = qrCodeUrl;
+                        link.download = `ticket-${ticket.id}.png`;
+                        link.click();
+                      }
+                    }}
+                    data-testid="button-download-ticket"
+                  >
+                    <Download className="h-4 w-4 mr-2" />
+                    Скачать билет
+                  </Button>
+                </CardContent>
+              </Card>
+            ) : (
+              <Card className="max-w-md mx-auto">
+                <CardHeader>
+                  <CardTitle>Билет ещё не выдан</CardTitle>
+                  <CardDescription>
+                    {user.status === "pending_approval" 
+                      ? "Билет будет доступен после одобрения вашей заявки администратором"
+                      : "Пожалуйста, завершите процесс регистрации"}
+                  </CardDescription>
+                </CardHeader>
+              </Card>
+            )}
           </TabsContent>
 
           <TabsContent value="event" className="space-y-6">
             <Card>
               <CardHeader>
-                <CardTitle>Международный Бизнес Форум 2025</CardTitle>
-                <CardDescription>15-17 Марта 2025</CardDescription>
+                <CardTitle>{event?.name || "Мероприятие"}</CardTitle>
+                <CardDescription>
+                  {event?.startDate && event?.endDate 
+                    ? `${new Date(event.startDate).toLocaleDateString('ru-RU')} - ${new Date(event.endDate).toLocaleDateString('ru-RU')}`
+                    : "Информация о датах скоро появится"}
+                </CardDescription>
               </CardHeader>
               <CardContent className="space-y-6">
                 <div className="space-y-4">
-                  <div className="flex items-start gap-3">
-                    <MapPin className="h-5 w-5 text-primary mt-1" />
-                    <div>
-                      <p className="font-medium">Место проведения</p>
-                      <p className="text-muted-foreground">Конгресс-центр "Экспофорум", Санкт-Петербург</p>
+                  {event?.location && (
+                    <div className="flex items-start gap-3">
+                      <MapPin className="h-5 w-5 text-primary mt-1" />
+                      <div>
+                        <p className="font-medium">Место проведения</p>
+                        <p className="text-muted-foreground">{event.location}</p>
+                      </div>
                     </div>
-                  </div>
-                  <div className="flex items-start gap-3">
-                    <Calendar className="h-5 w-5 text-primary mt-1" />
-                    <div>
-                      <p className="font-medium">Даты допуска</p>
-                      <p className="text-muted-foreground">15 марта - 17 марта (все дни)</p>
+                  )}
+                  {event?.description && (
+                    <div className="flex items-start gap-3">
+                      <Calendar className="h-5 w-5 text-primary mt-1" />
+                      <div>
+                        <p className="font-medium">Описание</p>
+                        <p className="text-muted-foreground">{event.description}</p>
+                      </div>
                     </div>
-                  </div>
+                  )}
                   <div className="flex items-start gap-3">
                     <Clock className="h-5 w-5 text-primary mt-1" />
                     <div>
                       <p className="font-medium">Время</p>
                       <p className="text-muted-foreground">09:00 - 18:00 ежедневно</p>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="border-t pt-6">
-                  <h4 className="font-semibold mb-4">Программа мероприятия</h4>
-                  <div className="space-y-3">
-                    <div className="flex gap-4 items-start">
-                      <Badge variant="outline" className="min-w-[80px]">09:00</Badge>
-                      <div>
-                        <p className="font-medium">Регистрация участников</p>
-                        <p className="text-sm text-muted-foreground">Главный холл</p>
-                      </div>
-                    </div>
-                    <div className="flex gap-4 items-start">
-                      <Badge variant="outline" className="min-w-[80px]">10:00</Badge>
-                      <div>
-                        <p className="font-medium">Открытие форума</p>
-                        <p className="text-sm text-muted-foreground">Конференц-зал А</p>
-                      </div>
-                    </div>
-                    <div className="flex gap-4 items-start">
-                      <Badge variant="outline" className="min-w-[80px]">12:00</Badge>
-                      <div>
-                        <p className="font-medium">Панельная дискуссия</p>
-                        <p className="text-sm text-muted-foreground">Зал Б</p>
-                      </div>
                     </div>
                   </div>
                 </div>
@@ -148,10 +248,6 @@ export default function UserDashboard() {
                   <CardTitle>Личные данные</CardTitle>
                   <CardDescription>Информация о вашем профиле</CardDescription>
                 </div>
-                <Button variant="outline" size="sm" data-testid="button-edit-profile">
-                  <Edit className="h-4 w-4 mr-2" />
-                  Редактировать
-                </Button>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -163,57 +259,15 @@ export default function UserDashboard() {
                     <p className="text-sm text-muted-foreground">Email</p>
                     <p className="font-medium" data-testid="text-email">{user.email}</p>
                   </div>
-                  <div>
-                    <p className="text-sm text-muted-foreground">Телефон</p>
-                    <p className="font-medium" data-testid="text-phone">{user.phone}</p>
-                  </div>
+                  {user.phone && (
+                    <div>
+                      <p className="text-sm text-muted-foreground">Телефон</p>
+                      <p className="font-medium" data-testid="text-phone">{user.phone}</p>
+                    </div>
+                  )}
                   <div>
                     <p className="text-sm text-muted-foreground">Роль</p>
                     <Badge className="mt-1" data-testid="badge-user-role">{user.role}</Badge>
-                  </div>
-                  <div>
-                    <p className="text-sm text-muted-foreground">Компания</p>
-                    <p className="font-medium" data-testid="text-company">{user.company}</p>
-                  </div>
-                  <div>
-                    <p className="text-sm text-muted-foreground">Статус</p>
-                    <Badge variant="outline" className="mt-1 bg-chart-3 text-white border-chart-3" data-testid="badge-status">
-                      {user.status}
-                    </Badge>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <CardTitle>Другие участники от вашей компании</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between p-3 border rounded-lg">
-                    <div className="flex items-center gap-3">
-                      <Avatar>
-                        <AvatarFallback>ПП</AvatarFallback>
-                      </Avatar>
-                      <div>
-                        <p className="font-medium">Петров Петр Петрович</p>
-                        <p className="text-sm text-muted-foreground">Менеджер</p>
-                      </div>
-                    </div>
-                    <Badge variant="outline" data-testid="badge-participant-status-0">Подтверждён</Badge>
-                  </div>
-                  <div className="flex items-center justify-between p-3 border rounded-lg">
-                    <div className="flex items-center gap-3">
-                      <Avatar>
-                        <AvatarFallback>СС</AvatarFallback>
-                      </Avatar>
-                      <div>
-                        <p className="font-medium">Сидоров Сидор Сидорович</p>
-                        <p className="text-sm text-muted-foreground">Директор</p>
-                      </div>
-                    </div>
-                    <Badge variant="outline" data-testid="badge-participant-status-1">Подтверждён</Badge>
                   </div>
                 </div>
               </CardContent>
