@@ -65,6 +65,12 @@ export default function LandingPage() {
     registerMutation.mutate({ ...formData, role: selectedRole });
   };
 
+  const handleKeyPress = (e: React.KeyboardEvent) => {
+    if (e.key === "Enter" && !registerMutation.isPending && selectedRole) {
+      handleRegister();
+    }
+  };
+
   return (
     <div className="min-h-screen bg-background">
       <header className="fixed top-0 w-full z-50 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
@@ -147,6 +153,7 @@ export default function LandingPage() {
                       placeholder="Иванов Иван Иванович"
                       value={formData.fullName}
                       onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
+                      onKeyDown={handleKeyPress}
                       data-testid="input-fullname"
                     />
                   </div>
@@ -158,6 +165,7 @@ export default function LandingPage() {
                       placeholder="ivan@example.com"
                       value={formData.email}
                       onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                      onKeyDown={handleKeyPress}
                       data-testid="input-email"
                     />
                   </div>
@@ -169,6 +177,7 @@ export default function LandingPage() {
                       placeholder="+7 (999) 123-45-67"
                       value={formData.phone}
                       onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                      onKeyDown={handleKeyPress}
                       data-testid="input-phone"
                     />
                   </div>
@@ -180,6 +189,7 @@ export default function LandingPage() {
                       placeholder="Минимум 6 символов"
                       value={formData.password}
                       onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                      onKeyDown={handleKeyPress}
                       data-testid="input-password"
                     />
                   </div>

@@ -55,6 +55,12 @@ export default function LoginPage() {
     loginMutation.mutate();
   };
 
+  const handleKeyPress = (e: React.KeyboardEvent) => {
+    if (e.key === "Enter" && !loginMutation.isPending) {
+      handleLogin();
+    }
+  };
+
   return (
     <div className="min-h-screen bg-background flex items-center justify-center p-4">
       <div className="absolute top-4 right-4">
@@ -75,6 +81,7 @@ export default function LoginPage() {
               placeholder="ivan@example.com"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
+              onKeyDown={handleKeyPress}
               data-testid="input-login-email"
             />
           </div>
@@ -86,6 +93,7 @@ export default function LoginPage() {
               placeholder="••••••••"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
+              onKeyDown={handleKeyPress}
               data-testid="input-login-password"
             />
           </div>

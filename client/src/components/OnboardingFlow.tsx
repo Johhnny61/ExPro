@@ -152,6 +152,16 @@ export default function OnboardingFlow() {
     }
   };
 
+  const handleKeyPress = (e: React.KeyboardEvent) => {
+    if (e.key === "Enter" && !updateOnboardingMutation.isPending && !addParticipantMutation.isPending) {
+      if (currentStep < totalSteps) {
+        handleNext();
+      } else {
+        handleComplete();
+      }
+    }
+  };
+
   return (
     <div className="min-h-screen bg-background flex items-center justify-center p-4">
       <div className="w-full max-w-3xl">
@@ -204,6 +214,7 @@ export default function OnboardingFlow() {
                         placeholder="ОсОО 'Название'" 
                         value={companyName}
                         onChange={(e) => setCompanyName(e.target.value)}
+                        onKeyDown={handleKeyPress}
                         data-testid="input-company" 
                       />
                     </div>
@@ -214,6 +225,7 @@ export default function OnboardingFlow() {
                         placeholder="1234567890"
                         value={inn}
                         onChange={(e) => setInn(e.target.value)}
+                        onKeyDown={handleKeyPress}
                         data-testid="input-inn" 
                       />
                     </div>
@@ -237,6 +249,7 @@ export default function OnboardingFlow() {
                         placeholder="Иванов Иван Иванович"
                         value={companyName}
                         onChange={(e) => setCompanyName(e.target.value)}
+                        onKeyDown={handleKeyPress}
                         data-testid="input-individual-name" 
                       />
                     </div>
@@ -247,6 +260,7 @@ export default function OnboardingFlow() {
                         placeholder="ID1234567"
                         value={inn}
                         onChange={(e) => setInn(e.target.value)}
+                        onKeyDown={handleKeyPress}
                         data-testid="input-passport" 
                       />
                     </div>
@@ -308,6 +322,7 @@ export default function OnboardingFlow() {
                             updated[index].fullName = e.target.value;
                             setParticipants(updated);
                           }}
+                          onKeyDown={handleKeyPress}
                           data-testid={`input-participant-name-${index}`}
                         />
                       </div>
@@ -324,6 +339,7 @@ export default function OnboardingFlow() {
                               updated[index].email = e.target.value;
                               setParticipants(updated);
                             }}
+                            onKeyDown={handleKeyPress}
                             data-testid={`input-participant-email-${index}`}
                           />
                         </div>
@@ -339,6 +355,7 @@ export default function OnboardingFlow() {
                               updated[index].phone = e.target.value;
                               setParticipants(updated);
                             }}
+                            onKeyDown={handleKeyPress}
                             data-testid={`input-participant-phone-${index}`}
                           />
                         </div>
@@ -354,6 +371,7 @@ export default function OnboardingFlow() {
                             updated[index].position = e.target.value;
                             setParticipants(updated);
                           }}
+                          onKeyDown={handleKeyPress}
                           data-testid={`input-participant-position-${index}`}
                         />
                       </div>
@@ -372,6 +390,7 @@ export default function OnboardingFlow() {
                     placeholder="Москва, ул. Примерная, д. 1"
                     value={address}
                     onChange={(e) => setAddress(e.target.value)}
+                    onKeyDown={handleKeyPress}
                     data-testid="input-address" 
                   />
                 </div>
