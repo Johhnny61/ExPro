@@ -134,6 +134,19 @@ export default function UserDashboard() {
           </Card>
         )}
 
+        {user.status === "approved" && !ticket && (
+          <Card className="mb-6 border-primary/50 bg-primary/5">
+            <CardContent className="pt-6 flex items-center justify-between">
+              <p className="text-sm">
+                Ваша заявка одобрена! Пожалуйста, добавьте информацию об участниках для получения билета.
+              </p>
+              <Button onClick={() => setLocation("/onboarding")} data-testid="button-add-participants">
+                Добавить участников
+              </Button>
+            </CardContent>
+          </Card>
+        )}
+
         {user.status === "rejected" && (
           <Card className="mb-6 border-destructive/50 bg-destructive/5">
             <CardContent className="pt-6">

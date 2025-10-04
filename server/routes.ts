@@ -171,7 +171,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         paymentQrCode: z.string().optional(),
         paymentReceiptUrl: z.string().optional(),
         notes: z.string().optional(),
-        completed: z.boolean().optional()
+        completed: z.boolean().optional(),
+        submitForApproval: z.boolean().optional()
       });
 
       const result = updateSchema.safeParse(req.body);
@@ -197,10 +198,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       });
 
+      if (parsed.submitForApproval) {
+        await storage.updateUserStatus(req.user!.id, "pending_approval");
+      }
+
       if (parsed.currentStep === 3 && parsed.completed) {
         updateData.completedAt = new Date();
         
-        await storage.updateUserStatus(req.user!.id, "pending_approval");
+        const existingTicket = await storage.getTicketByUserId(req.user!.id);
+        if (!existingTicket) {
+          const qrCode = `${req.user!.id}-${Date.now()}`;
+          await storage.createTicket({
+            userId: req.user!.id,
+            qrCode,
+            isScanned: false
+          });
+        }
       }
 
       await storage.updateOnboarding(onboarding.id, updateData);
@@ -277,18 +290,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const { id } = req.params;
 
       await storage.updateUserStatus(id, parsed.status);
-
-      if (parsed.status === "approved") {
-        const user = await storage.getUser(id);
-        if (user) {
-          const qrCode = `TICKET-${user.id}-${Date.now()}`;
-          await storage.createTicket({
-            userId: user.id,
-            qrCode,
-            isScanned: false
-          });
-        }
-      }
 
       res.json({ message: "Статус обновлён" });
     } catch (error: any) {

@@ -33,6 +33,11 @@ export default function OnboardingFlow() {
     retry: false
   });
 
+  const { data: userData } = useQuery<any>({
+    queryKey: ["/api/user"],
+    retry: false
+  });
+
   useEffect(() => {
     if (onboardingData?.onboarding) {
       const ob = onboardingData.onboarding;
@@ -126,8 +131,6 @@ export default function OnboardingFlow() {
   };
 
   const handleNext = async () => {
-    const data: any = { currentStep: currentStep + 1 };
-    
     if (currentStep === 1) {
       if (!companyName || !inn) {
         toast({
@@ -137,10 +140,20 @@ export default function OnboardingFlow() {
         });
         return;
       }
-      data.entityType = entityType;
-      data.companyName = companyName;
-      data.inn = inn;
-      data.notes = notes;
+      const data: any = { 
+        currentStep: 2,
+        entityType,
+        companyName,
+        inn,
+        notes 
+      };
+
+      try {
+        await updateOnboardingMutation.mutateAsync(data);
+        setCurrentStep(2);
+      } catch (error) {
+        console.error("Error updating onboarding:", error);
+      }
     } else if (currentStep === 2) {
       if (paymentType === 'prepayment' && (!prepaymentAmount || parseInt(prepaymentAmount) <= 0)) {
         toast({
@@ -150,21 +163,26 @@ export default function OnboardingFlow() {
         });
         return;
       }
-      data.paymentType = paymentType;
-      if (paymentType === 'prepayment') {
-        data.prepaymentAmount = parseInt(prepaymentAmount);
-      } else {
-        data.prepaymentAmount = null;
-      }
-      data.paymentQrCode = paymentQrCode;
-      data.address = address;
-    }
 
-    try {
-      await updateOnboardingMutation.mutateAsync(data);
-      setCurrentStep(currentStep + 1);
-    } catch (error) {
-      console.error("Error updating onboarding:", error);
+      try {
+        await updateOnboardingMutation.mutateAsync({
+          currentStep: 3,
+          paymentType,
+          prepaymentAmount: paymentType === 'prepayment' ? parseInt(prepaymentAmount) : null,
+          paymentQrCode,
+          address,
+          submitForApproval: true
+        });
+
+        toast({
+          title: "Заявка отправлена",
+          description: "Ожидайте подтверждения администратора"
+        });
+
+        setLocation("/dashboard");
+      } catch (error) {
+        console.error("Error updating onboarding:", error);
+      }
     }
   };
 
