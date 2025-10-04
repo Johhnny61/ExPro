@@ -20,6 +20,13 @@ function isAdmin(req: Request, res: Response, next: Function) {
   res.status(403).json({ message: "Доступ запрещён" });
 }
 
+function isSuperAdmin(req: Request, res: Response, next: Function) {
+  if (req.isAuthenticated() && req.user?.role === "super_admin") {
+    return next();
+  }
+  res.status(403).json({ message: "Доступ запрещён: требуется роль супер админа" });
+}
+
 export async function registerRoutes(app: Express): Promise<Server> {
   
   app.post("/api/register", async (req, res, next) => {
@@ -309,40 +316,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/admin/events", isAdmin, async (req, res) => {
-    try {
-      const eventSchema = z.object({
-        name: z.string().min(3, "Название должно содержать минимум 3 символа"),
-        description: z.string().optional(),
-        startDate: z.string(),
-        endDate: z.string(),
-        location: z.string().min(3, "Место проведения должно содержать минимум 3 символа")
-      });
-
-      const result = eventSchema.safeParse(req.body);
-      if (!result.success) {
-        return res.status(400).json({ 
-          message: "Ошибка валидации данных",
-          errors: result.error.errors.map(e => e.message)
-        });
-      }
-      const parsed = result.data;
-
-      const event = await storage.createEvent({
-        name: parsed.name,
-        description: parsed.description || null,
-        startDate: new Date(parsed.startDate),
-        endDate: new Date(parsed.endDate),
-        location: parsed.location,
-        isActive: true
-      });
-
-      res.json({ message: "Мероприятие создано", event });
-    } catch (error: any) {
-      res.status(500).json({ message: error.message });
-    }
-  });
-
   app.get("/api/volunteer/ticket/:qrCode", isAuthenticated, async (req, res) => {
     try {
       if (req.user!.role !== "volunteer" && req.user!.role !== "admin" && req.user!.role !== "super_admin") {
@@ -381,6 +354,228 @@ export async function registerRoutes(app: Express): Promise<Server> {
       await storage.updateTicketScanned(ticketId, req.user!.id);
 
       res.json({ message: "Билет отсканирован" });
+    } catch (error: any) {
+      res.status(500).json({ message: error.message });
+    }
+  });
+
+  app.get("/api/events", isAdmin, async (req, res) => {
+    try {
+      let events;
+      if (req.user!.role === "super_admin") {
+        events = await storage.getAllEvents();
+      } else {
+        events = await storage.getAdminEvents(req.user!.id);
+      }
+      res.json({ events });
+    } catch (error: any) {
+      res.status(500).json({ message: error.message });
+    }
+  });
+
+  app.get("/api/events/:id", isAdmin, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const event = await storage.getEvent(id);
+      
+      if (!event) {
+        return res.status(404).json({ message: "Мероприятие не найдено" });
+      }
+
+      if (req.user!.role !== "super_admin") {
+        const adminEvents = await storage.getAdminEvents(req.user!.id);
+        const hasAccess = adminEvents.some(e => e.id === id);
+        if (!hasAccess) {
+          return res.status(403).json({ message: "Доступ к этому мероприятию запрещён" });
+        }
+      }
+
+      res.json({ event });
+    } catch (error: any) {
+      res.status(500).json({ message: error.message });
+    }
+  });
+
+  app.post("/api/events", isSuperAdmin, async (req, res) => {
+    try {
+      const eventSchema = z.object({
+        name: z.string().min(3, "Название должно содержать минимум 3 символа"),
+        description: z.string().optional(),
+        startDate: z.string(),
+        endDate: z.string(),
+        location: z.string().min(3, "Место проведения должно содержать минимум 3 символа"),
+        logoUrl: z.string().optional(),
+        primaryColor: z.string().optional(),
+        secondaryColor: z.string().optional()
+      });
+
+      const result = eventSchema.safeParse(req.body);
+      if (!result.success) {
+        return res.status(400).json({ 
+          message: "Ошибка валидации данных",
+          errors: result.error.errors.map(e => e.message)
+        });
+      }
+      const parsed = result.data;
+
+      const event = await storage.createEvent({
+        name: parsed.name,
+        description: parsed.description || null,
+        startDate: new Date(parsed.startDate),
+        endDate: new Date(parsed.endDate),
+        location: parsed.location,
+        logoUrl: parsed.logoUrl || null,
+        primaryColor: parsed.primaryColor || null,
+        secondaryColor: parsed.secondaryColor || null,
+        isActive: true
+      });
+
+      res.json({ message: "Мероприятие создано", event });
+    } catch (error: any) {
+      res.status(500).json({ message: error.message });
+    }
+  });
+
+  app.put("/api/events/:id", isAdmin, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const event = await storage.getEvent(id);
+      
+      if (!event) {
+        return res.status(404).json({ message: "Мероприятие не найдено" });
+      }
+
+      if (req.user!.role !== "super_admin") {
+        const adminEvents = await storage.getAdminEvents(req.user!.id);
+        const hasAccess = adminEvents.some(e => e.id === id);
+        if (!hasAccess) {
+          return res.status(403).json({ message: "Доступ к этому мероприятию запрещён" });
+        }
+      }
+
+      const eventSchema = z.object({
+        name: z.string().min(3).optional(),
+        description: z.string().optional(),
+        startDate: z.string().optional(),
+        endDate: z.string().optional(),
+        location: z.string().min(3).optional(),
+        logoUrl: z.string().optional(),
+        primaryColor: z.string().optional(),
+        secondaryColor: z.string().optional(),
+        isActive: z.boolean().optional()
+      });
+
+      const result = eventSchema.safeParse(req.body);
+      if (!result.success) {
+        return res.status(400).json({ 
+          message: "Ошибка валидации данных",
+          errors: result.error.errors.map(e => e.message)
+        });
+      }
+      const parsed = result.data;
+
+      const updateData: any = {};
+      if (parsed.name) updateData.name = parsed.name;
+      if (parsed.description !== undefined) updateData.description = parsed.description;
+      if (parsed.startDate) updateData.startDate = new Date(parsed.startDate);
+      if (parsed.endDate) updateData.endDate = new Date(parsed.endDate);
+      if (parsed.location) updateData.location = parsed.location;
+      if (parsed.logoUrl !== undefined) updateData.logoUrl = parsed.logoUrl;
+      if (parsed.primaryColor !== undefined) updateData.primaryColor = parsed.primaryColor;
+      if (parsed.secondaryColor !== undefined) updateData.secondaryColor = parsed.secondaryColor;
+      if (parsed.isActive !== undefined) updateData.isActive = parsed.isActive;
+
+      await storage.updateEvent(id, updateData);
+      const updatedEvent = await storage.getEvent(id);
+
+      res.json({ message: "Мероприятие обновлено", event: updatedEvent });
+    } catch (error: any) {
+      res.status(500).json({ message: error.message });
+    }
+  });
+
+  app.delete("/api/events/:id", isSuperAdmin, async (req, res) => {
+    try {
+      const { id } = req.params;
+      await storage.deleteEvent(id);
+      res.json({ message: "Мероприятие удалено" });
+    } catch (error: any) {
+      res.status(500).json({ message: error.message });
+    }
+  });
+
+  app.post("/api/events/:id/admins", isSuperAdmin, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { adminId } = req.body;
+
+      if (!adminId) {
+        return res.status(400).json({ message: "adminId обязателен" });
+      }
+
+      const admin = await storage.getUser(adminId);
+      if (!admin || admin.role !== "admin") {
+        return res.status(400).json({ message: "Пользователь не найден или не является админом" });
+      }
+
+      await storage.createAdminEvent({ adminId, eventId: id });
+      res.json({ message: "Админ добавлен к мероприятию" });
+    } catch (error: any) {
+      res.status(500).json({ message: error.message });
+    }
+  });
+
+  app.delete("/api/events/:id/admins/:adminId", isSuperAdmin, async (req, res) => {
+    try {
+      const { id, adminId } = req.params;
+      await storage.deleteAdminEvent(adminId, id);
+      res.json({ message: "Админ удалён с мероприятия" });
+    } catch (error: any) {
+      res.status(500).json({ message: error.message });
+    }
+  });
+
+  app.get("/api/events/:id/users", isAdmin, async (req, res) => {
+    try {
+      const { id } = req.params;
+      
+      if (req.user!.role !== "super_admin") {
+        const adminEvents = await storage.getAdminEvents(req.user!.id);
+        const hasAccess = adminEvents.some(e => e.id === id);
+        if (!hasAccess) {
+          return res.status(403).json({ message: "Доступ к этому мероприятию запрещён" });
+        }
+      }
+
+      const users = await storage.getUsersByEventId(id);
+      res.json({ users });
+    } catch (error: any) {
+      res.status(500).json({ message: error.message });
+    }
+  });
+
+  app.put("/api/users/:id/event", isAdmin, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { eventId } = req.body;
+
+      if (eventId) {
+        const event = await storage.getEvent(eventId);
+        if (!event) {
+          return res.status(404).json({ message: "Мероприятие не найдено" });
+        }
+
+        if (req.user!.role !== "super_admin") {
+          const adminEvents = await storage.getAdminEvents(req.user!.id);
+          const hasAccess = adminEvents.some(e => e.id === eventId);
+          if (!hasAccess) {
+            return res.status(403).json({ message: "Доступ к этому мероприятию запрещён" });
+          }
+        }
+      }
+
+      await storage.updateUserEvent(id, eventId || null);
+      res.json({ message: "Пользователь привязан к мероприятию" });
     } catch (error: any) {
       res.status(500).json({ message: error.message });
     }
