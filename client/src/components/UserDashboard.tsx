@@ -6,6 +6,16 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Calendar, MapPin, Clock, Download, Edit, QrCode as QrCodeIcon, LogOut } from "lucide-react";
 import { ThemeToggle } from "./ThemeToggle";
 import { useToast } from "@/hooks/use-toast";
@@ -16,6 +26,7 @@ export default function UserDashboard() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
   const [qrCodeUrl, setQrCodeUrl] = useState("");
+  const [logoutDialogOpen, setLogoutDialogOpen] = useState(false);
 
   const { data: userData } = useQuery<any>({
     queryKey: ["/api/user"],
@@ -95,7 +106,7 @@ export default function UserDashboard() {
           <h1 className="text-2xl font-bold text-primary">ExPro</h1>
           <div className="flex items-center gap-4">
             <ThemeToggle />
-            <Button variant="ghost" size="sm" onClick={() => logoutMutation.mutate()} data-testid="button-logout">
+            <Button variant="ghost" size="sm" onClick={() => setLogoutDialogOpen(true)} data-testid="button-logout">
               <LogOut className="h-4 w-4 mr-2" />
               Выход
             </Button>
@@ -275,6 +286,29 @@ export default function UserDashboard() {
           </TabsContent>
         </Tabs>
       </main>
+
+      <AlertDialog open={logoutDialogOpen} onOpenChange={setLogoutDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Подтверждение выхода</AlertDialogTitle>
+            <AlertDialogDescription>
+              Вы уверены, что хотите выйти из системы?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel data-testid="button-cancel-logout">Отмена</AlertDialogCancel>
+            <AlertDialogAction 
+              onClick={() => {
+                logoutMutation.mutate();
+                setLogoutDialogOpen(false);
+              }}
+              data-testid="button-confirm-logout"
+            >
+              Выйти
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
