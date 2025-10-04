@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useLocation } from "wouter";
+import { useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -7,6 +8,8 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Calendar, Users, CheckCircle2, QrCode } from "lucide-react";
 import { ThemeToggle } from "./ThemeToggle";
+import { useToast } from "@/hooks/use-toast";
+import { apiRequest } from "@/lib/queryClient";
 
 const roles = [
   { id: "guest", name: "Гость", color: "bg-chart-5" },
@@ -21,12 +24,51 @@ const roles = [
 
 export default function LandingPage() {
   const [, setLocation] = useLocation();
+  const { toast } = useToast();
   const [selectedRole, setSelectedRole] = useState<string | null>(null);
-  const [formData, setFormData] = useState({ fullName: "", email: "", phone: "" });
+  const [formData, setFormData] = useState({ fullName: "", email: "", phone: "", password: "" });
+
+  const registerMutation = useMutation({
+    mutationFn: async (data: typeof formData & { role: string }) => {
+      const res = await apiRequest("POST", "/api/register", data);
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({
+        title: "Регистрация успешна",
+        description: "Переходим к заполнению данных"
+      });
+      setLocation("/onboarding");
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Ошибка регистрации",
+        description: error.message,
+        variant: "destructive"
+      });
+    }
+  });
 
   const handleRegister = () => {
-    console.log("Registration submitted:", { ...formData, role: selectedRole });
-    setLocation("/onboarding");
+    if (!selectedRole) {
+      toast({
+        title: "Выберите роль",
+        description: "Пожалуйста, выберите тип участия",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    if (!formData.fullName || !formData.email || !formData.password) {
+      toast({
+        title: "Заполните все поля",
+        description: "Все поля обязательны для заполнения",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    registerMutation.mutate({ ...formData, role: selectedRole });
   };
 
   return (
@@ -129,7 +171,7 @@ export default function LandingPage() {
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="phone">Номер телефона</Label>
+                    <Label htmlFor="phone">Номер телефона (необязательно)</Label>
                     <Input
                       id="phone"
                       type="tel"
@@ -139,8 +181,24 @@ export default function LandingPage() {
                       data-testid="input-phone"
                     />
                   </div>
-                  <Button className="w-full" onClick={handleRegister} data-testid="button-submit-registration">
-                    Продолжить регистрацию
+                  <div className="space-y-2">
+                    <Label htmlFor="password">Пароль</Label>
+                    <Input
+                      id="password"
+                      type="password"
+                      placeholder="Минимум 6 символов"
+                      value={formData.password}
+                      onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                      data-testid="input-password"
+                    />
+                  </div>
+                  <Button 
+                    className="w-full" 
+                    onClick={handleRegister} 
+                    disabled={!selectedRole || registerMutation.isPending}
+                    data-testid="button-submit-registration"
+                  >
+                    {registerMutation.isPending ? "Регистрация..." : "Продолжить регистрацию"}
                   </Button>
                 </CardContent>
               </Card>

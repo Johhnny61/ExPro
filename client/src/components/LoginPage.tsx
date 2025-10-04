@@ -1,26 +1,58 @@
 import { useState } from "react";
 import { useLocation } from "wouter";
+import { useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ThemeToggle } from "./ThemeToggle";
+import { useToast } from "@/hooks/use-toast";
+import { apiRequest } from "@/lib/queryClient";
 
 export default function LoginPage() {
   const [, setLocation] = useLocation();
+  const { toast } = useToast();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
 
-  const handleLogin = () => {
-    console.log("Login attempt:", { email, password });
-    // Redirect based on user role (simplified for prototype)
-    if (email.includes("admin")) {
-      setLocation("/admin");
-    } else if (email.includes("volunteer")) {
-      setLocation("/volunteer");
-    } else {
-      setLocation("/dashboard");
+  const loginMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("POST", "/api/login", { email, password });
+      return res.json();
+    },
+    onSuccess: (data) => {
+      toast({
+        title: "Вход выполнен",
+        description: `Добро пожаловать, ${data.user.fullName}!`
+      });
+
+      if (data.user.role === "admin" || data.user.role === "super_admin") {
+        setLocation("/admin");
+      } else if (data.user.role === "volunteer") {
+        setLocation("/volunteer");
+      } else {
+        setLocation("/dashboard");
+      }
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Ошибка входа",
+        description: error.message,
+        variant: "destructive"
+      });
     }
+  });
+
+  const handleLogin = () => {
+    if (!email || !password) {
+      toast({
+        title: "Заполните все поля",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    loginMutation.mutate();
   };
 
   return (
@@ -57,8 +89,13 @@ export default function LoginPage() {
               data-testid="input-login-password"
             />
           </div>
-          <Button className="w-full" onClick={handleLogin} data-testid="button-login-submit">
-            Войти
+          <Button 
+            className="w-full" 
+            onClick={handleLogin}
+            disabled={loginMutation.isPending}
+            data-testid="button-login-submit"
+          >
+            {loginMutation.isPending ? "Вход..." : "Войти"}
           </Button>
           <div className="text-center pt-4">
             <a href="#" className="text-sm text-primary hover:underline" data-testid="link-forgot-password">
