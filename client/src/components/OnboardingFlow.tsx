@@ -12,6 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { Upload, ChevronLeft, ChevronRight, CheckCircle2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import QRCode from "qrcode";
 
 export default function OnboardingFlow() {
   const [, setLocation] = useLocation();
@@ -22,6 +23,9 @@ export default function OnboardingFlow() {
   const [inn, setInn] = useState("");
   const [address, setAddress] = useState("");
   const [notes, setNotes] = useState("");
+  const [paymentType, setPaymentType] = useState<"full" | "prepayment">("full");
+  const [prepaymentAmount, setPrepaymentAmount] = useState("");
+  const [paymentQrCode, setPaymentQrCode] = useState("");
   const [participants, setParticipants] = useState([{ fullName: "", email: "", phone: "", position: "" }]);
 
   const { data: onboardingData } = useQuery<any>({
@@ -38,11 +42,42 @@ export default function OnboardingFlow() {
       setInn(ob.inn || "");
       setAddress(ob.address || "");
       setNotes(ob.notes || "");
+      setPaymentType(ob.paymentType || "full");
+      setPrepaymentAmount(ob.prepaymentAmount?.toString() || "");
+      setPaymentQrCode(ob.paymentQrCode || "");
     }
     if (onboardingData?.participants && onboardingData.participants.length > 0) {
       setParticipants(onboardingData.participants);
     }
   }, [onboardingData]);
+
+  useEffect(() => {
+    const generateQrCode = async () => {
+      const userData = await queryClient.fetchQuery({ queryKey: ["/api/user"] }) as any;
+      if (!userData?.user) return;
+
+      const amount = paymentType === 'full' ? '150000' : prepaymentAmount || '0';
+      const paymentData = `ExPro Payment|User:${userData.user.id}|Amount:${amount} сом|Type:${paymentType}`;
+      
+      try {
+        const qrDataUrl = await QRCode.toDataURL(paymentData, {
+          width: 300,
+          margin: 2,
+          color: {
+            dark: '#000000',
+            light: '#ffffff'
+          }
+        });
+        setPaymentQrCode(qrDataUrl);
+      } catch (error) {
+        console.error("Error generating QR code:", error);
+      }
+    };
+
+    if (currentStep === 2) {
+      generateQrCode();
+    }
+  }, [currentStep, paymentType, prepaymentAmount]);
 
   const updateOnboardingMutation = useMutation({
     mutationFn: async (data: any) => {
@@ -107,6 +142,21 @@ export default function OnboardingFlow() {
       data.inn = inn;
       data.notes = notes;
     } else if (currentStep === 2) {
+      if (paymentType === 'prepayment' && (!prepaymentAmount || parseInt(prepaymentAmount) <= 0)) {
+        toast({
+          title: "Укажите сумму предоплаты",
+          description: "Необходимо указать корректную сумму предоплаты",
+          variant: "destructive"
+        });
+        return;
+      }
+      data.paymentType = paymentType;
+      if (paymentType === 'prepayment') {
+        data.prepaymentAmount = parseInt(prepaymentAmount);
+      } else {
+        data.prepaymentAmount = null;
+      }
+      data.paymentQrCode = paymentQrCode;
       data.address = address;
     }
 
@@ -281,17 +331,59 @@ export default function OnboardingFlow() {
 
             {currentStep === 2 && (
               <>
+                <RadioGroup value={paymentType} onValueChange={(value: "full" | "prepayment") => setPaymentType(value)}>
+                  <div className="space-y-4">
+                    <div className="flex items-start space-x-3 p-4 border rounded-lg">
+                      <RadioGroupItem value="full" id="payment-full" data-testid="radio-full-payment" className="mt-1" />
+                      <div className="flex-1">
+                        <Label htmlFor="payment-full" className="font-semibold cursor-pointer">Полная оплата</Label>
+                        <p className="text-sm text-muted-foreground mt-1">150,000 сом</p>
+                      </div>
+                    </div>
+                    <div className="flex items-start space-x-3 p-4 border rounded-lg">
+                      <RadioGroupItem value="prepayment" id="payment-prepayment" data-testid="radio-prepayment" className="mt-1" />
+                      <div className="flex-1">
+                        <Label htmlFor="payment-prepayment" className="font-semibold cursor-pointer">Предоплата</Label>
+                        <p className="text-sm text-muted-foreground mt-1">Укажите сумму предоплаты</p>
+                        {paymentType === 'prepayment' && (
+                          <div className="mt-3">
+                            <Input 
+                              type="number" 
+                              placeholder="Введите сумму (сом)"
+                              value={prepaymentAmount}
+                              onChange={(e) => setPrepaymentAmount(e.target.value)}
+                              onKeyDown={handleKeyPress}
+                              min="1"
+                              data-testid="input-prepayment-amount"
+                            />
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </RadioGroup>
+
                 <div className="space-y-2">
                   <Label>QR-код для оплаты</Label>
                   <div className="flex items-center justify-center p-8 border-2 border-dashed rounded-lg bg-muted/30">
                     <div className="text-center">
-                      <div className="w-48 h-48 bg-card border rounded-lg mx-auto mb-4 flex items-center justify-center">
-                        <span className="text-muted-foreground">QR КОД ОПЛАТЫ</span>
-                      </div>
-                      <p className="text-sm text-muted-foreground">Отсканируйте для оплаты</p>
+                      {paymentQrCode ? (
+                        <>
+                          <img src={paymentQrCode} alt="QR код оплаты" className="w-48 h-48 mx-auto mb-4" />
+                          <p className="text-sm text-muted-foreground">
+                            {paymentType === 'full' ? 'Сумма: 150,000 сом' : `Сумма: ${prepaymentAmount || '0'} сом`}
+                          </p>
+                        </>
+                      ) : (
+                        <div className="w-48 h-48 bg-card border rounded-lg mx-auto mb-4 flex items-center justify-center">
+                          <span className="text-muted-foreground">Генерация QR кода...</span>
+                        </div>
+                      )}
+                      <p className="text-sm text-muted-foreground mt-2">Отсканируйте для оплаты</p>
                     </div>
                   </div>
                 </div>
+
                 <div className="space-y-2">
                   <Label htmlFor="receipt">Загрузить чек оплаты</Label>
                   <div className="flex items-center gap-4">

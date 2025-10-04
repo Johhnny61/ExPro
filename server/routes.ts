@@ -166,6 +166,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         inn: z.string().optional(),
         address: z.string().optional(),
         participantCount: z.number().int().min(1).optional(),
+        paymentType: z.enum(['full', 'prepayment']).optional(),
+        prepaymentAmount: z.number().int().min(1).nullable().optional(),
+        paymentQrCode: z.string().optional(),
         paymentReceiptUrl: z.string().optional(),
         notes: z.string().optional(),
         completed: z.boolean().optional()
@@ -186,7 +189,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const updateData: any = {};
-      const fields = ['currentStep', 'entityType', 'companyName', 'inn', 'address', 'participantCount', 'paymentReceiptUrl', 'notes'];
+      const fields = ['currentStep', 'entityType', 'companyName', 'inn', 'address', 'participantCount', 'paymentType', 'prepaymentAmount', 'paymentQrCode', 'paymentReceiptUrl', 'notes'];
       
       fields.forEach(field => {
         if ((parsed as any)[field] !== undefined) {
