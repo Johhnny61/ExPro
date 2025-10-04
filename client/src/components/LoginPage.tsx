@@ -62,7 +62,7 @@ export default function LoginPage() {
       </div>
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
-          <h1 className="text-3xl font-bold text-primary mb-2">EventPro</h1>
+          <h1 className="text-3xl font-bold text-primary mb-2">ExPro</h1>
           <CardTitle>Вход в систему</CardTitle>
           <CardDescription>Введите ваши данные для входа</CardDescription>
         </CardHeader>

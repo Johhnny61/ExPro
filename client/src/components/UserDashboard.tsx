@@ -92,7 +92,7 @@ export default function UserDashboard() {
     <div className="min-h-screen bg-background">
       <header className="border-b bg-card">
         <div className="container mx-auto px-4 h-16 flex items-center justify-between">
-          <h1 className="text-2xl font-bold text-primary">EventPro</h1>
+          <h1 className="text-2xl font-bold text-primary">ExPro</h1>
           <div className="flex items-center gap-4">
             <ThemeToggle />
             <Button variant="ghost" size="sm" onClick={() => logoutMutation.mutate()} data-testid="button-logout">
